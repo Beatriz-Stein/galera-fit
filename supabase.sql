@@ -34,7 +34,9 @@ $$;
 drop policy if exists gf_read on public.docs;
 create policy gf_read on public.docs for select to authenticated using (
   owner = auth.uid()
-  or col in ('groups', 'gm', 'rx')
+  or (col = 'groups' and id = any(public.gf_my_groups()))
+  or (col = 'gm' and public.gf_shares(owner))
+  or col = 'rx'
   or col like 'cm/%/c'
   or (col = 'profiles' and (public.gf_is_pub(owner) or public.gf_shares(owner)))
   or (col = 'ck' and (public.gf_is_pub(owner) or public.gf_shares(owner)))
@@ -43,6 +45,15 @@ create policy gf_read on public.docs for select to authenticated using (
         or exists (select 1 from jsonb_array_elements_text(coalesce(data->'gs','[]'::jsonb)) g where g = any(public.gf_my_groups()))
      ))
 );
+
+-- 3b) Grupos privados: quem tem o link de convite vê só nome, emoji e descrição
+create or replace function public.gf_group_preview(gid text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('name', data->>'name', 'emoji', data->>'emoji', 'desc', data->>'desc', 'color', data->>'color')
+  from docs where path = 'groups/' || gid
+$$;
+revoke all on function public.gf_group_preview(text) from public, anon;
+grant execute on function public.gf_group_preview(text) to authenticated;
 
 -- 4) Quem pode criar, mudar e apagar (cada uma só o que é seu; grupos qualquer uma do app)
 drop policy if exists gf_insert on public.docs;
@@ -55,8 +66,8 @@ create policy gf_insert on public.docs for insert to authenticated with check (
 );
 drop policy if exists gf_update on public.docs;
 create policy gf_update on public.docs for update to authenticated
-  using (owner = auth.uid() or col = 'groups')
-  with check (col = 'groups' or owner = auth.uid());
+  using (owner = auth.uid() or (col = 'groups' and id = any(public.gf_my_groups())))
+  with check (owner = auth.uid() or (col = 'groups' and id = any(public.gf_my_groups())));
 drop policy if exists gf_delete on public.docs;
 create policy gf_delete on public.docs for delete to authenticated using (owner = auth.uid());
 

@@ -96,7 +96,7 @@ h1,h2,h3{font-family:MuseoModerno,system-ui,sans-serif;line-height:1.05;margin:0
 <section id="vGroups" class="wrap hide">
   <div class="ghead" style="flex-wrap:wrap;gap:10px"><h2>Grupos</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pill ghost" id="toPeople">Pessoas</button><button class="pill ghost" id="invite">Convidar</button><button class="pill" id="newGroup">+ Criar</button></div></div>
   <p class="sub">MEUS GRUPOS</p><div class="gl" id="myGroups"></div>
-  <p class="sub">OUTROS GRUPOS</p><div class="gl" id="otherGroups"></div>
+  <div class="privnote">🔒 <span>Os grupos são <b>privados</b>: só aparecem para quem está dentro. Para chamar alguém, abra o grupo e toque em <b>Convidar</b>.</span></div><button class="fgt" id="haveInv" style="margin:14px auto 0">🎟️ Recebi um convite</button>
 </section>
 <section id="vGroup" class="wrap hide">
   <button class="back" id="gBack">‹ Grupos</button>
@@ -301,6 +301,7 @@ textarea.in{min-height:84px;resize:vertical}
 .gpick .ck{width:24px;height:24px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;color:transparent;font-size:14px;flex:none}
 .gpick .ge{font-size:20px}
 .gpick button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))}.gpick button[aria-pressed=true] .ck{background:var(--c);border-color:var(--c);color:#fff}
+.privnote{display:flex;gap:10px;align-items:flex-start;margin-top:18px;padding:12px 14px;border-radius:16px;background:var(--tint);color:var(--soft);font-size:13px;line-height:1.5}
 .fgt{display:flex;align-items:center;gap:6px;margin:12px auto 0;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:700;color:var(--vi);background:transparent;border:1.5px dashed color-mix(in srgb,var(--vi) 45%,transparent);transition:background .2s,transform .2s,border-color .2s,color .2s;cursor:pointer}
 .fgt:hover,.fgt:focus-visible{background:color-mix(in srgb,var(--vi) 12%,transparent);border-style:solid;border-color:var(--vi);transform:translateY(-1px)}
 .fgt:hover .fk{transform:rotate(-20deg) scale(1.15)}.fk{display:inline-block;transition:transform .25s}
@@ -378,10 +379,9 @@ function renderFeed(){renderRemind();
   bindPosts($('feed'))}
 function groupCard(g,mine){const d=S.groups[g],n=Object.keys(S.gm).filter(u=>(S.gm[u]||[]).includes(g)).length;
   return '<button class="gc" data-g="'+esc(g)+'"><span class="gi" style="background:'+esc(d.color||'#eee')+'22">'+esc(d.emoji||'👯')+'</span><span class="gt"><b>'+esc(d.name)+'</b><small>'+n+' membro'+(n===1?'':'s')+(d.desc?' · '+esc(d.desc):'')+'</small></span><span class="go">'+(mine?'Abrir':'Entrar')+'</span></button>'}
-function renderGroups(){const mine=myGroups(),others=Object.keys(S.groups).filter(g=>!mine.includes(g)).sort((a,b)=>(S.groups[b].t||0)-(S.groups[a].t||0));
-  $('myGroups').innerHTML=mine.length?mine.map(g=>groupCard(g,true)).join(''):'<div class="empty" style="padding:22px">Você ainda não está em nenhum grupo.</div>';
-  $('otherGroups').innerHTML=others.length?others.map(g=>groupCard(g,false)).join(''):'<p class="note">Nenhum outro grupo por enquanto. Crie um e chame as amigas!</p>';
-  document.querySelectorAll('#vGroups [data-g]').forEach(b=>b.onclick=()=>{const g=b.dataset.g;if(myGroups().includes(g)){openGroup=g;go('group')}else joinGroup(g)})}
+function renderGroups(){const mine=myGroups().filter(g=>S.groups[g]);
+  $('myGroups').innerHTML=mine.length?mine.map(g=>groupCard(g,true)).join(''):'<div class="empty" style="padding:22px">Você ainda não está em nenhum grupo. Crie um ou entre pelo link de convite de uma amiga.</div>';
+  document.querySelectorAll('#vGroups [data-g]').forEach(b=>b.onclick=()=>{openGroup=b.dataset.g;go('group')})}
 function renderGroup(){const g=openGroup,d=S.groups[g];if(!d){go('groups');return}
   const mem=Object.keys(S.gm).filter(u=>(S.gm[u]||[]).includes(g));
   $('gBanner').style.background='linear-gradient(135deg,'+esc(d.color||'#7c5cff')+','+esc(d.color||'#7c5cff')+'bb)';
@@ -715,15 +715,21 @@ function openInvite(g){const gd=g&&S.groups[g];const link=APP_URL+(g?'#grupo-'+g
    '<ol class="steps"><li>Ela abre o link e toca em <b>Criar conta</b> (e-mail e senha).</li><li>Monta o perfil'+(gd?' e já entra no grupo.':' e entra nos grupos.')+'</li></ol>');
   $('invX').onclick=close;$('invC').onclick=()=>copyTxt(msg,$('invC'))}
 $('invite').onclick=()=>openInvite(null);
-function checkHash(){const h=location.hash||'';const m=h.match(/^#grupo-([A-Za-z0-9_\-]+)$/);if(!m)return;const g=m[1];if(!S.groups[g]||!S.profiles[me]||!loaded.gm)return;
-  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}if(myGroups().includes(g)){openGroup=g;go('group');return}
-  const d=S.groups[g];sheet('<div style="text-align:center"><div style="font-size:54px">'+esc(d.emoji||'👯')+'</div><h3>'+esc(d.name)+'</h3><p class="lead">'+(d.desc?esc(d.desc):'Você foi convidada para este grupo.')+'</p></div><div class="sb"><button class="no" id="jX">Agora não</button><button class="ok" id="jOk">Entrar no grupo</button></div>');
-  $('jX').onclick=close;$('jOk').onclick=()=>{close();joinGroup(g)}}
+let hashBusy=false;
+async function groupPreview(g){if(S.groups[g])return S.groups[g];const {data,error}=await sb.rpc('gf_group_preview',{gid:g});if(error||!data)return null;return data}
+async function showInvite(g){const d=await groupPreview(g);if(!d){toast('Convite inválido ou grupo apagado.');return}
+  if(myGroups().includes(g)){openGroup=g;go('group');return}
+  sheet('<div style="text-align:center"><div style="font-size:54px">'+esc(d.emoji||'👯')+'</div><h3>'+esc(d.name)+'</h3><p class="lead">'+(d.desc?esc(d.desc):'Você foi convidada para este grupo privado.')+'</p><p class="note">🔒 Grupo privado: só quem tem o convite entra.</p></div><div class="sb"><button class="no" id="jX">Agora não</button><button class="ok" id="jOk">Entrar no grupo</button></div>');
+  $('jX').onclick=close;$('jOk').onclick=()=>{close();S.groups[g]=S.groups[g]||d;joinGroup(g)}}
+async function checkHash(){const h=location.hash||'';const m=h.match(/^#grupo-([A-Za-z0-9_\-]+)$/);if(!m||hashBusy)return;const g=m[1];if(!S.profiles[me]||!loaded.gm)return;
+  hashBusy=true;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}try{await showInvite(g)}finally{hashBusy=false}}
+$('haveInv').onclick=()=>{sheet('<h3>🎟️ Recebi um convite</h3><p class="lead">Cole aqui o link que sua amiga mandou:</p><input class="in" id="ivL" placeholder="https://galera-fit.vercel.app/#grupo-..."><p class="err hide" id="ivErr"></p><div class="sb"><button class="no" id="ivX">Cancelar</button><button class="ok" id="ivOk">Ver grupo</button></div>');
+  $('ivX').onclick=close;$('ivOk').onclick=async()=>{const v=$('ivL').value.trim();const m=v.match(/grupo-([A-Za-z0-9_\-]+)/)||v.match(/^([A-Za-z0-9]{12,40})$/);if(!m){err('ivErr','Esse link não parece um convite do galera.fit.');return}close();await showInvite(m[1])}}
 
 /* ---------- writes ---------- */
 let gmBusy=Promise.resolve();
 function setGroups(list){gmBusy=gmBusy.then(async()=>{const v=[...new Set(list)].slice(0,30);S.gm[me]=v;await db.doc('gm/'+me).set({gs:v});render()});return gmBusy}
-async function joinGroup(g){if(!loaded.gm){toast('Carregando…');return}try{await setGroups([...(S.gm[me]||[]),g]);toast('Você entrou em '+S.groups[g].name);openGroup=g;go('group')}catch(e){toast('Não deu para entrar.')}}
+async function joinGroup(g){if(!loaded.gm){toast('Carregando…');return}try{await setGroups([...(S.gm[me]||[]),g]);soon();toast('Você entrou em '+S.groups[g].name);openGroup=g;go('group')}catch(e){toast('Não deu para entrar.')}}
 async function leaveGroup(g){try{await setGroups((S.gm[me]||[]).filter(x=>x!==g));toast('Você saiu do grupo');go('groups')}catch(e){toast('Não deu para sair.')}}
 let rxBusy=Promise.resolve();
 function react(key,e){const mine=Object.assign({},S.rx[me]||{});if(mine[key]===e)delete mine[key];else mine[key]=e;S.rx[me]=mine;render();
