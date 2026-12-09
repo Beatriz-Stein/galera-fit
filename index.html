@@ -301,6 +301,11 @@ textarea.in{min-height:84px;resize:vertical}
 .gpick .ck{width:24px;height:24px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;color:transparent;font-size:14px;flex:none}
 .gpick .ge{font-size:20px}
 .gpick button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))}.gpick button[aria-pressed=true] .ck{background:var(--c);border-color:var(--c);color:#fff}
+.fgt{display:flex;align-items:center;gap:6px;margin:12px auto 0;padding:8px 16px;border-radius:999px;font-size:13px;font-weight:700;color:var(--vi);background:transparent;border:1.5px dashed color-mix(in srgb,var(--vi) 45%,transparent);transition:background .2s,transform .2s,border-color .2s,color .2s;cursor:pointer}
+.fgt:hover,.fgt:focus-visible{background:color-mix(in srgb,var(--vi) 12%,transparent);border-style:solid;border-color:var(--vi);transform:translateY(-1px)}
+.fgt:hover .fk{transform:rotate(-20deg) scale(1.15)}.fk{display:inline-block;transition:transform .25s}
+.fgbox{text-align:center}.fgbox .big{font-size:44px;width:76px;height:76px;margin:4px auto 8px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--pk) 25%,transparent),color-mix(in srgb,var(--vi) 25%,transparent))}
+.fgsteps{text-align:left;font-size:13px;color:var(--soft);background:var(--tint);border-radius:14px;padding:10px 14px;margin:10px 0;line-height:1.6}
 .lnk{font-size:13px;font-weight:700;color:var(--vi);min-height:32px;margin:-4px 0 6px}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;margin:14px 0 0}
 .sw b{display:block;font-size:15px}.sw small{color:var(--soft);font-size:13px;display:block;line-height:1.3}
@@ -757,15 +762,24 @@ function colRef(path,ob,dir,lim){return{path,where(){return this},orderBy:(f,d)=
 function blobUrl(id){return SB_URL+'/storage/v1/object/public/media/'+String(id).split('/').map(encodeURIComponent).join('/')}
 const PRIV={};const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 function privUrl(id){const c=PRIV[id];if(c&&c.exp>Date.now())return c.url;if(!c||!c.busy){PRIV[id]={busy:true,exp:0,url:BLANK};sb.storage.from('privado').createSignedUrl(id,3600).then(({data})=>{if(data){PRIV[id]={url:data.signedUrl,exp:Date.now()+3500e3};if(view==='train')renderFotos()}})}return (PRIV[id]&&PRIV[id].url)||BLANK}
+function forgotSheet(pre){const s=sheet('<div class="fgbox"><div class="big">🔑</div><h3 style="margin:0">Esqueceu a senha?</h3><p class="lead" style="margin:6px 0 0">Relaxa, acontece! A gente manda um link pro seu e-mail.</p></div>'+
+  '<label class="fl" for="fgE">Seu e-mail</label><input class="in" id="fgE" type="email" autocomplete="email" placeholder="voce@email.com" value="'+esc(pre||'')+'">'+
+  '<div class="fgsteps">1. Toque em <b>Enviar link</b><br>2. Abra <b>só o e-mail mais recente</b> (olhe o spam)<br>3. Toque no link e crie a senha nova ✨</div>'+
+  '<p class="err hide" id="fgErr"></p><div class="sb"><button class="ok" id="fgOk">📬 Enviar link</button></div><button class="fgt" id="fgBack">← Voltar para entrar</button>');
+  s.dataset.lock=1;$('fgBack').onclick=()=>{close();authSheet('')};
+  $('fgOk').onclick=async()=>{const e=$('fgE').value.trim(),b=$('fgOk');if(!/.+@.+\..+/.test(e)){err('fgErr','Digite um e-mail válido.');return}b.disabled=true;b.textContent='Enviando...';
+    const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
+    if(error){b.disabled=false;b.textContent='📬 Enviar link';$('fgErr').style.color='';err('fgErr',/rate|limit|seconds/i.test(error.message)?'Muitos pedidos seguidos. Espere alguns minutos e use o e-mail MAIS RECENTE que chegou.':'Não deu certo: '+error.message);return}
+    b.textContent='✅ Enviado!';$('fgErr').style.color='var(--te)';err('fgErr','📬 Pronto! Abra só o e-mail mais recente (os antigos param de funcionar).');setTimeout(()=>{b.disabled=false;b.textContent='📬 Enviar de novo'},60000)}}
 function authSheet(msg){const s=sheet('<div style="text-align:center;margin-bottom:6px"><div class="logo" style="font-size:34px">galera<span>.fit</span></div><p class="lead" style="margin:6px 0 0">Treino, comida e check-in com as amigas</p></div>'+
   '<div class="tabs2" style="margin:14px 0 4px"><button data-am="in" aria-pressed="true">Entrar</button><button data-am="up" aria-pressed="false">Criar conta</button></div>'+
   '<label class="fl hide" for="auN" id="auNl">Seu nome</label><input class="in hide" id="auN" maxlength="30" autocomplete="given-name" placeholder="Ex.: Bia">'+
   '<label class="fl" for="auE">E-mail</label><input class="in" id="auE" type="email" autocomplete="email" placeholder="voce@email.com">'+
   '<label class="fl" for="auP">Senha</label><input class="in" id="auP" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres">'+
-  '<p class="err'+(msg?'':' hide')+'" id="auErr">'+esc(msg||'')+'</p><div class="sb"><button class="ok" id="auOk">Entrar</button></div><button class="lnk" id="auForgot" style="display:block;margin:10px auto 0">Esqueci minha senha</button>');
+  '<p class="err'+(msg?'':' hide')+'" id="auErr">'+esc(msg||'')+'</p><div class="sb"><button class="ok" id="auOk">Entrar</button></div><button class="fgt" id="auForgot" title="Receber um link para criar uma senha nova"><span class="fk">🔑</span> Esqueci minha senha</button>');
   s.dataset.lock=1;let mode='in';
   s.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{mode=b.dataset.am;s.querySelectorAll('[data-am]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));['auN','auNl'].forEach(i=>$(i).classList.toggle('hide',mode!=='up'));$('auOk').textContent=mode==='up'?'Criar conta':'Entrar';$('auP').autocomplete=mode==='up'?'new-password':'current-password'});
-  $('auForgot').onclick=async()=>{const e=$('auE').value.trim();if(!e){err('auErr','Digite seu e-mail acima.');return}const b=$('auForgot');b.disabled=true;const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});if(error){b.disabled=false;err('auErr',/rate|limit|seconds/i.test(error.message)?'Muitos pedidos seguidos. Espere alguns minutos e use o e-mail MAIS RECENTE que chegou.':'Não deu certo: '+error.message);return}err('auErr','📬 Link enviado! Abra SÓ o e-mail mais recente (os antigos param de funcionar). Olhe também o spam.');setTimeout(()=>b.disabled=false,60000)};
+  $('auForgot').onclick=()=>forgotSheet($('auE').value.trim());
   $('auOk').onclick=async()=>{const e=$('auE').value.trim(),p=$('auP').value;if(!e||p.length<6){err('auErr','Preencha o e-mail e uma senha de pelo menos 6 caracteres.');return}const b=$('auOk');b.disabled=true;
     try{if(mode==='up'){const {data,error}=await sb.auth.signUp({email:e,password:p,options:{data:{name:$('auN').value.trim()},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;if(!data.session){err('auErr','Conta criada! Abra o e-mail que mandamos para confirmar e depois entre aqui.');b.disabled=false;return}}
       else{const {error}=await sb.auth.signInWithPassword({email:e,password:p});if(error)throw error}
