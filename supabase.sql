@@ -74,5 +74,7 @@ drop policy if exists gf_priv_read on storage.objects;
 create policy gf_priv_read on storage.objects for select to authenticated
   using (bucket_id = 'privado' and (storage.foldername(name))[1] = auth.uid()::text);
 
+grant select, insert, update, delete on public.docs to authenticated;
+
 -- 6) Atualiza a API para enxergar a tabela nova
 notify pgrst, 'reload schema';
