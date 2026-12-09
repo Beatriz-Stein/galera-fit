@@ -765,12 +765,17 @@ function privUrl(id){const c=PRIV[id];if(c&&c.exp>Date.now())return c.url;if(!c|
 function forgotSheet(pre){const s=sheet('<div class="fgbox"><div class="big">🔑</div><h3 style="margin:0">Esqueceu a senha?</h3><p class="lead" style="margin:6px 0 0">Relaxa, acontece! A gente manda um link pro seu e-mail.</p></div>'+
   '<label class="fl" for="fgE">Seu e-mail</label><input class="in" id="fgE" type="email" autocomplete="email" placeholder="voce@email.com" value="'+esc(pre||'')+'">'+
   '<div class="fgsteps">1. Toque em <b>Enviar link</b><br>2. Abra <b>só o e-mail mais recente</b> (olhe o spam)<br>3. Toque no link e crie a senha nova ✨</div>'+
-  '<p class="err hide" id="fgErr"></p><div class="sb"><button class="ok" id="fgOk">📬 Enviar link</button></div><button class="fgt" id="fgBack">← Voltar para entrar</button>');
+  '<p class="err hide" id="fgErr"></p><div class="sb"><button class="ok" id="fgOk">📬 Enviar link</button></div>'+
+  '<div id="fgCode" class="hide" style="margin-top:12px;text-align:center"><label class="fl" for="fgT" style="text-align:left">Chegou um código no e-mail? Digite aqui:</label><input class="in" id="fgT" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" style="text-align:center;font-size:24px;letter-spacing:6px;font-weight:700"><div class="sb"><button class="ok" id="fgTOk">Confirmar código</button></div></div><button class="fgt" id="fgBack">← Voltar para entrar</button>');
   s.dataset.lock=1;$('fgBack').onclick=()=>{close();authSheet('')};
   $('fgOk').onclick=async()=>{const e=$('fgE').value.trim(),b=$('fgOk');if(!/.+@.+\..+/.test(e)){err('fgErr','Digite um e-mail válido.');return}b.disabled=true;b.textContent='Enviando...';
     const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
     if(error){b.disabled=false;b.textContent='📬 Enviar link';$('fgErr').style.color='';err('fgErr',/rate|limit|seconds/i.test(error.message)?'Muitos pedidos seguidos. Espere alguns minutos e use o e-mail MAIS RECENTE que chegou.':'Não deu certo: '+error.message);return}
-    b.textContent='✅ Enviado!';$('fgErr').style.color='var(--te)';err('fgErr','📬 Pronto! Abra só o e-mail mais recente (os antigos param de funcionar).');setTimeout(()=>{b.disabled=false;b.textContent='📬 Enviar de novo'},60000)}}
+    b.textContent='✅ Enviado!';$('fgCode').classList.remove('hide');$('fgErr').style.color='var(--te)';err('fgErr','📬 Pronto! Abra só o e-mail mais recente (os antigos param de funcionar).');setTimeout(()=>{b.disabled=false;b.textContent='📬 Enviar de novo'},60000)};
+  $('fgTOk').onclick=async()=>{const e=$('fgE').value.trim(),t=$('fgT').value.replace(/\D/g,''),b=$('fgTOk');if(t.length<6){$('fgErr').style.color='';err('fgErr','Digite o código que veio no e-mail.');return}b.disabled=true;
+    const {data,error}=await sb.auth.verifyOtp({email:e,token:t,type:'recovery'});b.disabled=false;
+    if(error||!data.session){$('fgErr').style.color='';err('fgErr','Código errado ou vencido. Use o do e-mail MAIS RECENTE.');return}
+    session=data.session;RECOVERY=true;close();newPassSheet()}}
 function authSheet(msg){const s=sheet('<div style="text-align:center;margin-bottom:6px"><div class="logo" style="font-size:34px">galera<span>.fit</span></div><p class="lead" style="margin:6px 0 0">Treino, comida e check-in com as amigas</p></div>'+
   '<div class="tabs2" style="margin:14px 0 4px"><button data-am="in" aria-pressed="true">Entrar</button><button data-am="up" aria-pressed="false">Criar conta</button></div>'+
   '<label class="fl hide" for="auN" id="auNl">Seu nome</label><input class="in hide" id="auN" maxlength="30" autocomplete="given-name" placeholder="Ex.: Bia">'+
